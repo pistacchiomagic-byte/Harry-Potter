@@ -286,6 +286,35 @@
         .card-inner.deal, .card-inner.deal-back { animation: none; }
         .case-btn { transition: none; }
       }
+
+      /* ---------- Schermata madre: gestione accessi ---------- */
+      #mother-access { margin-top: 28px; border-top: 1px solid var(--panel-line); padding-top: 8px; }
+      #mother-form .field { margin-bottom: 14px; }
+      #mother-form label {
+        display: block; font-family: "Cinzel", serif; font-weight: 700;
+        font-size: .92rem; letter-spacing: .06em; margin: 0 0 6px;
+      }
+      #mother-form input, #mother-form select {
+        width: 100%; font: inherit; font-size: 1.05rem; color: var(--ink);
+        background: var(--bg); border: 1px solid var(--panel-line); border-radius: 12px; padding: 11px 13px;
+      }
+      #mother-form input:focus, #mother-form select:focus { outline: 3px solid var(--gold-bright); outline-offset: 1px; border-color: var(--gold); }
+      .mother-msg { margin: 12px 0 0; text-align: center; font-size: 1rem; font-weight: 600; min-height: 1.4em; color: var(--ink-soft); }
+      .mother-row {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        border: 1px solid var(--panel-line); border-radius: 12px; padding: 10px 12px; margin-top: 10px;
+      }
+      .mother-row .who { flex: 1 1 140px; }
+      .mother-row .who strong { display: block; font-size: 1.05rem; }
+      .mother-row .who span { font-size: .92rem; color: var(--ink-soft); }
+      .mother-row .state { font-weight: 700; font-size: .9rem; }
+      .mother-row .state.on { color: #2e7d32; }
+      .mother-row .state.off { color: var(--danger); }
+      .mother-btn {
+        border: 1px solid var(--panel-line); background: var(--panel); color: var(--ink);
+        border-radius: 10px; padding: 8px 12px; font: inherit; font-size: .95rem; font-weight: 700;
+      }
+      .mother-btn:active { transform: scale(.97); }
     </style>
   </head>
   <body>
@@ -463,10 +492,32 @@
         <p>I 29 nomi che accompagnano lo scelto nella pergamena vengono pescati da un serbatoio di altri personaggi del mondo di Harry Potter dello stesso tipo opposto, così la lista è sempre di 30 nomi esatti e sempre in ordine sparso.</p>
 
         <h3>Accesso alla pagina</h3>
-        <p>La pagina iniziale chiede due cose: <strong>il codice</strong> nel campo «Scrivi il codice» e <strong>il nome del mago</strong> nel campo «Scrivi il tuo mago». Il codice funziona <strong>solo</strong> in questa forma: <strong>un nome di un personaggio di Harry Potter più un numero vicino</strong> — per esempio «Draco 7», «Hermione12», «Harry 3». Nessun altro formato entra. Inventa il codice in questo formato e comunicalo a chi deve entrare, insieme al nome del suo mago.</p>
+        <p>La pagina iniziale chiede due cose: <strong>il codice</strong> nel campo «Scrivi il codice» e <strong>il nome del mago</strong> nel campo «Scrivi il tuo mago». Il codice — <strong>un nome di un personaggio di Harry Potter più un numero vicino</strong>, per esempio «Draco 7» — deve essere <strong>creato e attivato dal proprietario nella schermata madre</strong> qui sotto, abbinato al nome del mago a cui lo consegna: entrano solo i codici attivi, gli altri vengono rifiutati.</p>
 
         <h3>Per riaprire questo menù</h3>
         <p>Sulla schermata dell'astuccio tocca la <strong>stellina dorata in alto a destra</strong> sull'astuccio. La stessa stellina, discreta, è anche in alto a destra nella schermata del mazzo.</p>
+
+        <div id="mother-access" class="hidden">
+          <h3>Accessi — schermata madre</h3>
+          <p>Questa sezione la vedi solo tu, il proprietario. Qui crei gli accessi per gli altri maghi: <strong>entra solo un codice creato qui e attivo</strong>, formato da un nome di un personaggio del mazzo più un numero, abbinato al nome del mago a cui lo consegni. Se un accesso è spento o non esiste, la pagina non si apre.</p>
+          <form id="mother-form" autocomplete="off">
+            <div class="field">
+              <label for="mother-char">Personaggio</label>
+              <select id="mother-char"></select>
+            </div>
+            <div class="field">
+              <label for="mother-num">Numero</label>
+              <input id="mother-num" type="number" min="0" step="1" inputmode="numeric" placeholder="Es. 7" />
+            </div>
+            <div class="field">
+              <label for="mother-mago">Nome del mago</label>
+              <input id="mother-mago" type="text" autocomplete="off" spellcheck="false" placeholder="Il mago a cui consegni il codice" />
+            </div>
+            <button class="gate-btn" type="submit">Crea accesso</button>
+            <p class="mother-msg" id="mother-msg" role="alert"></p>
+          </form>
+          <div id="mother-list"></div>
+        </div>
       </div>
     </div>
 
@@ -732,20 +783,135 @@
         if (m2 && NAME_TOKENS[m2[2]]) return true;
         return false;
       }
+      // Il controllo vero è sul server: entra solo un codice creato dal
+      // proprietario nella schermata madre e attivo. codeIsValid resta
+      // come pre-filtro di formato (nome di personaggio + numero).
+      var HP_TOKEN_KEY = "hp_access_token";
+      function hpToken() { try { return localStorage.getItem(HP_TOKEN_KEY) || ""; } catch (err) { return ""; } }
+      function hpSetToken(t) { try { if (t) localStorage.setItem(HP_TOKEN_KEY, t); else localStorage.removeItem(HP_TOKEN_KEY); } catch (err) {} }
       $("gate-form").addEventListener("submit", function (e) {
         e.preventDefault();
         var code = $("gate-code").value;
         var mago = $("gate-mago").value;
-        var isGuest = mago.trim() !== "" && codeIsValid(code);
-        if (isGuest) {
-          $("gate-error").textContent = "";
-          $("screen-gate").classList.add("hidden");
-          $("screen-case").classList.remove("hidden");
-          window.scrollTo(0, 0);
-        } else {
+        if (!(mago.trim() !== "" && codeIsValid(code))) {
           $("gate-error").textContent = "Codice non valido: serve un nome di un personaggio di Harry Potter più un numero vicino (es. Draco 7), e il nome del tuo mago.";
+          return;
         }
+        $("gate-error").textContent = "Controllo in corso\u2026";
+        fetch("/api/access/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: code, mago: mago })
+        }).then(function (r) {
+          return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+        }).then(function (x) {
+          if (x.ok && x.j && x.j.token) {
+            hpSetToken(x.j.token);
+            $("gate-error").textContent = "";
+            $("screen-gate").classList.add("hidden");
+            $("screen-case").classList.remove("hidden");
+            window.scrollTo(0, 0);
+          } else {
+            $("gate-error").textContent = "Accesso non riuscito: questo codice non \u00e8 attivo. Controlla codice e nome del mago e riprova.";
+          }
+        }).catch(function () {
+          $("gate-error").textContent = "Accesso non riuscito: problema di connessione. Riprova.";
+        });
       });
+
+      // ============ SCHERMATA MADRE: GESTIONE ACCESSI (SOLO PROPRIETARIO) ============
+      // La sezione #mother-access resta nascosta finché il server non
+      // conferma la sessione proprietario: gli ospiti non la vedono mai.
+      (function () {
+        var sel = $("mother-char");
+        CHARACTERS.forEach(function (c) {
+          var o = document.createElement("option");
+          o.value = c.name; o.textContent = c.name;
+          sel.appendChild(o);
+        });
+        function motherMsg(t) { $("mother-msg").textContent = t || ""; }
+        function motherRender(pairs) {
+          var box = $("mother-list");
+          box.innerHTML = "";
+          if (!pairs.length) {
+            var p = document.createElement("p");
+            p.className = "mother-msg";
+            p.textContent = "Nessun accesso creato finora.";
+            box.appendChild(p);
+            return;
+          }
+          pairs.forEach(function (pr) {
+            var row = document.createElement("div");
+            row.className = "mother-row";
+            var who = document.createElement("div");
+            who.className = "who";
+            var strong = document.createElement("strong");
+            strong.textContent = pr.code_label;
+            var span = document.createElement("span");
+            span.textContent = "Mago: " + pr.mago;
+            who.appendChild(strong); who.appendChild(span);
+            var state = document.createElement("span");
+            state.className = "state " + (pr.active ? "on" : "off");
+            state.textContent = pr.active ? "Attivo" : "Spento";
+            var btnT = document.createElement("button");
+            btnT.type = "button"; btnT.className = "mother-btn";
+            btnT.textContent = pr.active ? "Disattiva" : "Attiva";
+            btnT.addEventListener("click", function () { motherAction("/api/access/pairs/toggle", pr.code); });
+            var btnD = document.createElement("button");
+            btnD.type = "button"; btnD.className = "mother-btn";
+            btnD.textContent = "Elimina";
+            btnD.addEventListener("click", function () { motherAction("/api/access/pairs/delete", pr.code); });
+            row.appendChild(who); row.appendChild(state); row.appendChild(btnT); row.appendChild(btnD);
+            box.appendChild(row);
+          });
+        }
+        function motherAction(pathAction, code) {
+          fetch(pathAction, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-session": hpToken() },
+            body: JSON.stringify({ code: code })
+          }).then(function (r) {
+            if (!r.ok) throw new Error("ko");
+            motherLoad();
+          }).catch(function () { motherMsg("Operazione non riuscita. Riprova."); });
+        }
+        window.motherLoad = function () {
+          var t = hpToken();
+          if (!t) { $("mother-access").classList.add("hidden"); return; }
+          fetch("/api/access/pairs", { headers: { "x-session": t } }).then(function (r) {
+            if (!r.ok) throw new Error("ko");
+            return r.json();
+          }).then(function (j) {
+            $("mother-access").classList.remove("hidden");
+            motherRender(j.pairs || []);
+          }).catch(function () {
+            $("mother-access").classList.add("hidden");
+          });
+        };
+        $("mother-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var character = $("mother-char").value;
+          var number = $("mother-num").value;
+          var mago = $("mother-mago").value.trim();
+          if (!character || number === "" || !mago) { motherMsg("Scegli personaggio e numero, e scrivi il nome del mago."); return; }
+          fetch("/api/access/pairs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-session": hpToken() },
+            body: JSON.stringify({ character: character, number: number, mago: mago })
+          }).then(function (r) {
+            return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+          }).then(function (x) {
+            if (x.ok) {
+              motherMsg("Accesso creato e attivo: " + x.j.code_label + " per " + mago + ".");
+              $("mother-num").value = "";
+              $("mother-mago").value = "";
+              motherLoad();
+            } else {
+              motherMsg((x.j && x.j.error) || "Creazione non riuscita. Riprova.");
+            }
+          }).catch(function () { motherMsg("Creazione non riuscita: problema di connessione."); });
+        });
+      })();
 
       // ============ SCHERMATE ============
       $("case-open").addEventListener("click", function () {
@@ -809,7 +975,7 @@
       });
 
       // ============ MENÙ SEGRETO ============
-      function openSecret() { $("secret-overlay").classList.remove("hidden"); }
+      function openSecret() { $("secret-overlay").classList.remove("hidden"); if (window.motherLoad) window.motherLoad(); }
       function closeSecret() { $("secret-overlay").classList.add("hidden"); }
       $("secret-open").addEventListener("click", function (e) { e.stopPropagation(); openSecret(); });
       $("secret-open-2").addEventListener("click", function () { openSecret(); });

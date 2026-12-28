@@ -1,0 +1,1 @@
+{"headers":[{"headers":[{"key":"Cache-Control","value":"no-store"}],"source":"/"},{"headers":[{"key":"Cache-Control","value":"no-store"}],"source":"/index.html"}],"rewrites":[{"destination":"/api/status","source":"/status"}]}
